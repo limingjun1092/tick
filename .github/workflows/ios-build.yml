@@ -1,0 +1,67 @@
+name: iOS Build and Test
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        destination: ['platform=iOS Simulator,name=iPhone 14']
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v3
+      
+    - name: Set Xcode Version
+      run: sudo xcode-select -switch /Applications/Xcode_14.2.app
+      
+    - name: Show Xcode Version
+      run: xcodebuild -version
+      
+    - name: Show SDKs
+      run: xcodebuild -showsdks
+      
+    - name: Build Project
+      run: |
+        xcodebuild clean build \
+          -project "CounterApp.xcodeproj" \
+          -scheme "CounterApp" \
+          -destination "${{ matrix.destination }}" \
+          CODE_SIGNING_ALLOWED=NO \
+          | xcpretty
+          
+    - name: Run Tests
+      run: |
+        xcodebuild test \
+          -project "CounterApp.xcodeproj" \
+          -scheme "CounterApp" \
+          -destination "${{ matrix.destination }}" \
+          CODE_SIGNING_ALLOWED=NO \
+          | xcpretty
+          
+    - name: Archive Project
+      run: |
+        xcodebuild archive \
+          -project "CounterApp.xcodeproj" \
+          -scheme "CounterApp" \
+          -archivePath build/CounterApp.xcarchive \
+          CODE_SIGNING_ALLOWED=NO
+          
+    - name: Export IPA
+      run: |
+        xcodebuild -exportArchive \
+          -archivePath build/CounterApp.xcarchive \
+          -exportOptionsPlist ExportOptions.plist \
+          -exportPath build \
+          CODE_SIGNING_ALLOWED=NO
+          
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: CounterApp-Build
+        path: build/
